@@ -1,45 +1,41 @@
 import type { Metadata } from 'next'
 
 /**
- * Site-wide SEO configuration for viem-go documentation
+ * Site-wide SEO configuration for EVM Tooling
  */
 
 export const siteConfig = {
-  name: 'viem-go',
-  title: 'viem-go · Go Interface for Ethereum',
+  name: 'EVM Tooling',
+  title: 'EVM Tooling — Open Source Developer Tools for Ethereum',
   description:
-    'Build reliable blockchain apps & libraries with idiomatic Go, type-safe and composable modules that interface with Ethereum — inspired by viem',
-  url: 'https://www.viemgolem.sh',
-  ogImage: '/og-image.png', // Default OG image
-  creator: '@viemgo', // Update to your Twitter handle
+    'Decode transactions, parse ABIs, and interact with any EVM chain. Backend-first developer tools built for reliability at scale.',
+  url: 'https://evm-tooling.tools',
+  ogImage: '/og-image.png',
+  creator: '@evmtooling',
   keywords: [
-    'Go',
-    'Golem',
-    'viem-go',
-    'Golang',
-    'Ethereum',
-    'blockchain',
-    'viem',
-    'web3',
-    'smart contracts',
     'EVM',
-    'cryptocurrency',
-    'decentralized',
+    'Ethereum',
+    'developer tools',
+    'ABI',
+    'decoder',
+    'blockchain',
+    'open source',
+    'TypeScript',
     'RPC',
     'JSON-RPC',
-    'Ethereum client',
-    'Go Ethereum library',
+    'web3',
+    'smart contracts',
+    'transaction decoder',
     'type-safe',
-    'composable',
   ] as string[],
   authors: [
     {
-      name: 'viem-go',
-      url: 'https://www.viemgolem.sh',
+      name: 'EVM Tooling',
+      url: 'https://evm-tooling.tools',
     },
   ] as Array<{ name: string; url: string }>,
   links: {
-    github: 'https://github.com/evm-tooling/viem-go', // Update to your repo
+    github: 'https://github.com/evm-tooling',
   },
 }
 
@@ -75,7 +71,7 @@ export function createBaseMetadata(): Metadata {
           url: siteConfig.ogImage,
           width: 1200,
           height: 630,
-          alt: `${siteConfig.name} - Go Interface for Ethereum`,
+          alt: `${siteConfig.name} - Open Source Developer Tools for Ethereum`,
         },
       ],
     },
@@ -102,15 +98,15 @@ export function createBaseMetadata(): Metadata {
     icons: {
       icon: [
         {
-          url: '/favicons/golem-icon-only-light.svg',
+          url: '/favicons/favicon.png',
           media: '(prefers-color-scheme: light)',
         },
         {
-          url: '/favicons/golem-icon-only-dark.svg',
+          url: '/favicons/favicon.png',
           media: '(prefers-color-scheme: dark)',
         },
       ],
-      apple: '/favicons/golem-icon-only-dark.svg',
+      apple: '/favicons/favicon.png',
     },
     manifest: '/manifest.json',
     alternates: {
@@ -189,7 +185,7 @@ export function getHomePageJsonLd() {
       price: '0',
       priceCurrency: 'USD',
     },
-    programmingLanguage: 'Go',
+    programmingLanguage: 'TypeScript',
   }
 }
 
@@ -228,10 +224,6 @@ export function getDocsPageJsonLd({
     }),
     inLanguage: 'en-US',
     isAccessibleForFree: true,
-    about: {
-      '@type': 'ComputerLanguage',
-      name: 'Go',
-    },
   }
 }
 

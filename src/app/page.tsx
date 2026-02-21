@@ -1,936 +1,966 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { motion, useScroll, useTransform } from 'framer-motion'
 import {
   ArrowRight,
-  BarChart3,
   BookOpen,
   Braces,
   Bug,
   Check,
-  ChevronRight,
   Code2,
   Cpu,
   FileCode,
   Gauge,
+  GitFork,
   Heart,
   Layers,
-  LineChart,
   MessageSquare,
-  Play,
-  Settings2,
+  Network,
+  Package,
+  Shield,
   Star,
   Terminal,
   X,
 } from 'lucide-react'
-import { Highlight } from 'prism-react-renderer'
+import Image from 'next/image'
 import { useState } from 'react'
 
-import CopyButton from '@/components/CopyButton'
-import Footer from '@/components/Footer'
-import Header from '@/components/Header'
-import { useCodeTheme } from '@/lib/use-code-theme'
-import '../lib/prism-bench'
+// Update this import to match your actual logo asset path
+import evmLogo from '@/assets/evm-tooling-logo.png'
+import ThemeSwitcher from '@/components/ThemeSwitcher'
 
+// Import your Header/Footer components or remove if not applicable
+// import Header from "@/components/Header";
+// import Footer from "@/components/Footer";
+
+/* ── Animation variants ── */
 const fadeUp = {
-  hidden: { opacity: 0, y: 20 },
+  hidden: { opacity: 0, y: 24 },
   visible: (i: number) => ({
     opacity: 1,
     y: 0,
-    transition: { delay: i * 0.06, duration: 0.45 },
+    transition: {
+      delay: i * 0.07,
+      duration: 0.5,
+      ease: [0.25, 0.46, 0.45, 0.94] as [number, number, number, number],
+    },
   }),
 }
 
-const fadeIn = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1, transition: { duration: 0.6 } },
+const staggerContainer = {
+  hidden: {},
+  visible: { transition: { staggerChildren: 0.08 } },
 }
 
-const benchFileCode = `use std::charting
-
-suite keccakBench {
-    description: "Keccak256 benchmark - Rust should win here"
-    warmup: 100ms
-    baseline: "go"
-    mode: "auto"
-    targetTime: 3000ms
-
-    after {
-        charting.drawBarChart(
-            title: "Keccak256 Performance",
-            xlabel: "Time (ns)",
-            ylabel: "Benchmark"
-        )
-    }
-
-    setup go {
-        import "golang.org/x/crypto/sha3"
-
-        helpers {
-            func keccak256Go(data []byte) []byte {
-                h := sha3.NewLegacyKeccak256()
-                h.Write(data)
-                return h.Sum(nil)
-            }
-        }
-    }
-
-    setup ts {
-        import {
-            import { keccak256 } from 'viem';
-        }
-
-        helpers {
-            function keccak256Ts(data: Uint8Array): Uint8Array {
-                return keccak256(data, 'bytes')
-            }
-        }
-    }
-
-    setup rust {
-        import {
-            use tiny_keccak::{Hasher, Keccak};
-        }
-
-        helpers {
-            fn keccak256_rust(data: &[u8]) -> [u8; 32] {
-                let mut hasher = Keccak::v256();
-                let mut output = [0u8; 32];
-                hasher.update(data);
-                hasher.finalize(&mut output);
-                output
-            }
-        }
-    }
-
-    fixture data {
-        hex: "68656c6c6f20776f726c64"
-    }
-
-    bench keccak256Bench {
-        go: keccak256Go(data)
-        ts: keccak256Ts(data)
-        rust: keccak256_rust(&data)
-    }
-}`
-
-const outputTable = `Summary: keccak256Bench
-─────────────────────────────────────────────
-│ Lang │ Mean (ns/op) │ Std Dev │ Ops/s     │
-├──────┼──────────────┼─────────┼───────────┤
-│ rust │ 993          │ ± 1.8%  │ 1,006,752 │
-│ go   │ 1,216        │ ± 2.1%  │ 822,714   │
-│ ts   │ 15,667       │ ± 3.1%  │ 63,839    │
-
-Comparison (baseline: go):
-  rust: 1.22x faster
-  ts:   12.88x slower`
-
+/* ── Data ── */
 const problems = [
   {
-    icon: X,
-    text: 'No unified cross-language benchmarking — separate harnesses, different APIs, different methodologies',
+    text: 'Fragmented ecosystem — every project re-implements ABI parsing, tx decoding, and RPC boilerplate',
   },
   {
-    icon: X,
-    text: 'Fair comparisons are hard — different iteration counts, warmup strategies, and data inputs',
+    text: 'Frontend-first bias — most EVM libraries are designed for dApps, not backend services or indexers',
   },
   {
-    icon: X,
-    text: "Results are scattered — each language's output looks different, side-by-side comparisons are tedious",
+    text: 'Poor type safety — manual type casting, missing error types, and inconsistent APIs across packages',
   },
 ]
 
 const solutions = [
   {
-    icon: Check,
-    text: 'Define once, run everywhere — a custom DSL (.bench files) compiles to native code in each language',
+    text: 'Unified packages — consistent, composable tools for every common EVM development pattern',
   },
   {
-    icon: Check,
-    text: 'Unified measurement — same iterations, same data, same warmup for apples-to-apples comparisons',
+    text: 'Backend-first — designed for server-side workflows, CLI pipelines, and high-throughput indexing',
   },
   {
-    icon: Check,
-    text: 'Rich output — console tables, markdown, JSON for CI, and SVG charts from a single run',
+    text: 'Fully typed — end-to-end TypeScript with generated types, rich errors, and comprehensive docs',
   },
 ]
 
-const pipeline = [
+const tools = [
   {
-    step: '01',
-    title: 'Parse',
-    desc: 'Your .bench file → Lexer → AST → Semantic validation',
+    title: 'ABI Utils',
+    desc: 'Parse, validate, and generate type-safe bindings from any contract ABI. Supports proxy resolution and interface merging.',
     icon: FileCode,
-    color: 'from-red-500 to-red-400',
+    gradient: 'from-teal-500/20 to-emerald-500/10',
   },
   {
-    step: '02',
-    title: 'Lower to IR',
-    desc: 'Resolve fixtures, merge config defaults, normalize imports',
+    title: 'Decoder',
+    desc: 'Decode transaction calldata, event logs, traces, and revert reasons with automatic ABI resolution.',
     icon: Braces,
-    color: 'from-orange-500 to-amber-400',
+    gradient: 'from-cyan-500/20 to-teal-500/10',
   },
   {
-    step: '03',
-    title: 'Generate',
-    desc: 'Emit native Go, TypeScript, and Rust benchmark code',
-    icon: Code2,
-    color: 'from-violet-500 to-indigo-400',
+    title: 'RPC Client',
+    desc: 'Lightweight JSON-RPC client with automatic retries, request batching, and multi-chain routing.',
+    icon: Network,
+    gradient: 'from-sky-500/20 to-cyan-500/10',
   },
   {
-    step: '04',
-    title: 'Execute',
-    desc: 'Isolated subprocesses — no FFI, full native speed per language',
-    icon: Play,
-    color: 'from-blue-500 to-cyan-400',
+    title: 'Gas Analyzer',
+    desc: 'Profile gas usage, estimate costs across networks, and surface optimization opportunities.',
+    icon: Gauge,
+    gradient: 'from-emerald-500/20 to-green-500/10',
   },
   {
-    step: '05',
-    title: 'Report',
-    desc: 'Console tables, markdown docs, JSON, SVG charts',
-    icon: LineChart,
-    color: 'from-emerald-500 to-green-400',
+    title: 'Toolkit CLI',
+    desc: 'Command-line interface for decoding, querying, scaffolding, and debugging on-chain data.',
+    icon: Terminal,
+    gradient: 'from-teal-600/20 to-teal-400/10',
+  },
+  {
+    title: 'Common',
+    desc: 'Shared types, chain configurations, constants, and utility functions used across all packages.',
+    icon: Package,
+    gradient: 'from-slate-500/20 to-slate-400/10',
   },
 ]
 
 const features = [
   {
-    icon: FileCode,
-    title: 'Custom DSL',
-    desc: 'Clean, declarative syntax with language-specific setup blocks',
+    icon: Code2,
+    title: 'Type-Safe Bindings',
+    desc: 'Auto-generated TypeScript types from ABIs',
   },
   {
-    icon: Gauge,
-    title: 'Auto-calibration',
-    desc: 'Automatically adjusts iteration counts to reach target execution time',
+    icon: Shield,
+    title: 'Battle-Tested',
+    desc: 'Tested against real mainnet transaction data',
   },
   {
     icon: Cpu,
-    title: 'Memory Profiling',
-    desc: 'Track allocations across Go, TypeScript, and Rust',
+    title: 'High Performance',
+    desc: 'Optimized for high-throughput indexing',
   },
   {
     icon: Layers,
-    title: 'Portable Fixtures',
-    desc: 'Share hex-encoded test data across all language implementations',
+    title: 'Multi-Chain',
+    desc: 'Any EVM chain — L1s, L2s, testnets',
   },
   {
-    icon: BarChart3,
-    title: 'Chart Generation',
-    desc: 'SVG bar charts, pie charts, and line charts from results',
+    icon: Package,
+    title: 'Modular',
+    desc: 'Install only the packages you need',
   },
   {
-    icon: Settings2,
-    title: 'LSP Support',
-    desc: 'Full editor integration with diagnostics, completions, and formatting',
+    icon: GitFork,
+    title: 'Open Source',
+    desc: 'MIT licensed, contributions welcome',
   },
 ]
 
-const crates = [
-  { name: 'poly-bench-dsl', desc: 'Lexer, parser, AST, formatter, validator' },
-  {
-    name: 'poly-bench-ir',
-    desc: 'Intermediate representation — normalized benchmark structures',
-  },
-  {
-    name: 'poly-bench-runtime',
-    desc: 'Language-specific code generation and execution',
-  },
-  {
-    name: 'poly-bench-executor',
-    desc: 'Orchestrates runs, calibration, measurements',
-  },
-  { name: 'poly-bench-reporter', desc: 'Console, markdown, JSON, SVG output' },
-  {
-    name: 'poly-bench-lsp',
-    desc: 'Language Server Protocol for editor support',
-  },
-  {
-    name: 'poly-bench-stdlib',
-    desc: 'Standard library — anvil, charting, constants',
-  },
-  {
-    name: 'poly-bench-project',
-    desc: 'Project init, dependency management, manifests',
-  },
+const chains = [
+  { name: 'Ethereum', color: '#627EEA' },
+  { name: 'Base', color: '#0052FF' },
+  { name: 'Arbitrum', color: '#28A0F0' },
+  { name: 'Optimism', color: '#FF0420' },
+  { name: 'Polygon', color: '#8247E5' },
+  { name: 'Avalanche', color: '#E84142' },
 ]
-
-const runtimeDetails = [
-  {
-    lang: 'Go',
-    runtime: 'Plugin-based execution or subprocess',
-    memory: 'runtime.ReadMemStats',
-    accent: '#00ADD8',
-  },
-  {
-    lang: 'TypeScript',
-    runtime: 'Node.js subprocess',
-    memory: 'process.memoryUsage()',
-    accent: '#3178C6',
-  },
-  {
-    lang: 'Rust',
-    runtime: 'Cargo build + subprocess',
-    memory: 'Custom allocator tracking',
-    accent: '#DEA584',
-  },
-]
-
-const installScriptUrl =
-  'https://raw.githubusercontent.com/evm-tooling/poly-bench/main/scripts/install.sh'
-const installCommand = `curl -L ${installScriptUrl} | bash`
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'problem' | 'solution'>('problem')
-  const codeTheme = useCodeTheme()
+  const { scrollYProgress } = useScroll()
+  const heroOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0])
+  const heroScale = useTransform(scrollYProgress, [0, 0.15], [1, 0.97])
 
   return (
-    <>
-      <Header />
-      <main className="relative overflow-x-clip">
-        {/* ── HERO — asymmetric split with .bench file ── */}
-        <section className="relative w-full overflow-hidden !border-b !border-border bg-background">
-          <div className="w-full max-w-7xl mx-auto px-6 py-28 lg:py-36">
-            <div className="grid lg:grid-cols-[1fr_1.1fr] gap-16 items-start">
-              <motion.div
-                initial="hidden"
-                animate="visible"
-                variants={{
-                  visible: { transition: { staggerChildren: 0.08 } },
+    <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
+      {/* ═══════════════════════════════════════════════
+          NAV — glass morphism, floating
+      ═══════════════════════════════════════════════ */}
+      <nav className="sticky top-0 z-50 backdrop-blur-xl border-b border-border/60 bg-background/80 transition-colors duration-300">
+        <div className="max-w-7xl mx-auto flex items-center justify-between px-6 h-16">
+          <div className="flex items-center gap-3">
+            <Image
+              src={evmLogo}
+              alt="EVM Tooling"
+              width={32}
+              height={32}
+              className="rounded-lg"
+            />
+            <span className="text-lg font-bold tracking-tight text-foreground">
+              EVM Tooling
+            </span>
+          </div>
+          <div className="flex items-center gap-5">
+            <a
+              href="#tools"
+              className="text-sm hidden md:block text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Tools
+            </a>
+            <a
+              href="#features"
+              className="text-sm hidden md:block text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Features
+            </a>
+            <a
+              href="#packages"
+              className="text-sm hidden md:block text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Packages
+            </a>
+            <a
+              href="https://github.com/evm-tooling"
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              GitHub
+            </a>
+            <ThemeSwitcher />
+            <a
+              href="#get-started"
+              className="text-sm font-medium px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all"
+            >
+              Get Started
+            </a>
+          </div>
+        </div>
+      </nav>
+
+      {/* ═══════════════════════════════════════════════
+          HERO — centered, bold typography, floating logo
+      ═══════════════════════════════════════════════ */}
+      <motion.section
+        style={{ opacity: heroOpacity, scale: heroScale }}
+        className="relative overflow-hidden py-32 lg:py-44"
+      >
+        {/* Background glow orbs */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div
+            className="absolute top-1/4 left-1/4 w-[500px] h-[500px] rounded-full opacity-20 blur-[120px]"
+            style={{ background: 'hsl(172, 66%, 40%)' }}
+          />
+          <div
+            className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] rounded-full opacity-15 blur-[100px]"
+            style={{ background: 'hsl(190, 80%, 42%)' }}
+          />
+        </div>
+
+        <div className="max-w-5xl mx-auto px-6 text-center relative z-10">
+          <motion.div
+            initial="hidden"
+            animate="visible"
+            variants={staggerContainer}
+          >
+            <motion.div
+              variants={fadeUp}
+              custom={0}
+              className="flex justify-center mb-8"
+            >
+              <div className="relative">
+                <Image
+                  src={evmLogo}
+                  alt=""
+                  width={80}
+                  height={80}
+                  className="rounded-2xl shadow-2xl"
+                />
+                <div
+                  className="absolute inset-0 rounded-2xl opacity-40 blur-xl"
+                  style={{ background: 'hsl(172, 66%, 40%)' }}
+                />
+              </div>
+            </motion.div>
+
+            <motion.div
+              variants={fadeUp}
+              custom={1}
+              className="inline-flex items-center gap-2 text-xs font-semibold rounded-full px-4 py-1.5 mb-8 border border-primary/30 bg-primary/10 text-primary"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+              Open Source · MIT License
+            </motion.div>
+
+            <motion.h1
+              variants={fadeUp}
+              custom={2}
+              className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tight leading-[0.9] text-foreground"
+            >
+              Build better on
+              <br />
+              <span
+                className="text-transparent bg-clip-text"
+                style={{
+                  backgroundImage:
+                    'linear-gradient(135deg, hsl(172,66%,40%), hsl(190,80%,42%))',
                 }}
               >
-                <motion.div
-                  variants={fadeUp}
-                  custom={0}
-                  className="inline-flex items-center gap-2 text-xs font-medium px-3 py-1 mt-2 mb-6 rounded-full !border !border-border text-foreground-muted"
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Built in Rust · Open Source · MIT
-                </motion.div>
-                <motion.h1
-                  variants={fadeUp}
-                  custom={1}
-                  className="text-5xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[0.92] text-foreground"
-                >
-                  Benchmark{' '}
-                  <span className="text-transparent bg-clip-text bg-gradient-to-br from-primary to-tertiary">
-                    every
-                  </span>
-                  <br />
-                  runtime.
-                </motion.h1>
-                <motion.p
-                  variants={fadeUp}
-                  custom={2}
-                  className="mt-6 text-lg max-w-md leading-relaxed text-foreground-secondary"
-                >
-                  Write benchmarks once in a simple DSL. Run them across{' '}
-                  <strong className="text-foreground">Go</strong>,{' '}
-                  <strong className="text-foreground">TypeScript</strong>, and{' '}
-                  <strong className="text-foreground">Rust</strong>. Get
-                  unified, statistically sound results.
-                </motion.p>
-                <motion.div
-                  variants={fadeUp}
-                  custom={3}
-                  className="mt-8 flex flex-wrap gap-3"
-                >
-                  <a
-                    href="#get-started"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-primary-foreground bg-primary hover:bg-primary-hover transition-all hover:scale-[1.02]"
-                  >
-                    Get Started <ArrowRight className="w-4 h-4" />
-                  </a>
-                  <a
-                    href="#how-it-works"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-foreground-secondary !border !border-border bg-secondary/50 hover:bg-secondary transition-colors"
-                  >
-                    How it works
-                  </a>
-                </motion.div>
+                Ethereum
+              </span>
+            </motion.h1>
 
-                {/* Runtime badges */}
-                <motion.div
-                  variants={fadeUp}
-                  custom={4}
-                  className="mt-8 flex gap-3"
-                >
-                  {runtimeDetails.map((r) => (
-                    <span
-                      key={r.lang}
-                      className="inline-flex items-center gap-1.5 text-xs rounded-lg px-4 py-2 bg-secondary !border !border-border text-foreground-secondary"
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: r.accent }}
-                      />
-                      {r.lang}
-                    </span>
-                  ))}
-                </motion.div>
-              </motion.div>
+            <motion.p
+              variants={fadeUp}
+              custom={3}
+              className="mt-8 text-lg md:text-xl max-w-2xl mx-auto leading-relaxed text-foreground-secondary"
+            >
+              Open-source developer tools for the EVM ecosystem. Decode
+              transactions, parse ABIs, and interact with any chain — built for
+              backend developers who need reliability at scale.
+            </motion.p>
 
-              <motion.div
-                initial={{ opacity: 0, y: 30 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4, duration: 0.6 }}
-                className="flex flex-col gap-4 max-w-2xl"
+            <motion.div
+              variants={fadeUp}
+              custom={4}
+              className="mt-10 flex flex-wrap justify-center gap-4"
+            >
+              <a
+                href="#get-started"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-white transition-all hover:scale-[1.03] hover:shadow-lg hover:shadow-primary/25"
+                style={{
+                  background:
+                    'linear-gradient(135deg, hsl(172,66%,40%), hsl(190,80%,42%))',
+                }}
               >
-                {/* .bench file */}
-                <div className="rounded-2xl overflow-hidden !border !border-border bg-code-bg shadow-xl dark:shadow-none">
-                  <div className="flex items-center gap-2 px-4 py-3 bg-background-elevated !border-b !border-border">
-                    <div className="flex gap-1.5">
-                      <span className="w-3 h-3 rounded-full bg-red-400" />
-                      <span className="w-3 h-3 rounded-full bg-amber-400" />
-                      <span className="w-3 h-3 rounded-full bg-emerald-400" />
-                    </div>
-                    <span className="text-xs ml-2 font-mono text-foreground-muted">
-                      keccak.bench
-                    </span>
-                  </div>
-                  <Highlight
-                    theme={codeTheme}
-                    code={benchFileCode.trim()}
-                    language="bench"
-                  >
-                    {({ tokens, getLineProps, getTokenProps }) => (
-                      <pre className="p-5 text-[13px] leading-relaxed font-mono overflow-x-auto max-h-[380px] overflow-y-auto">
-                        <code>
-                          {tokens.map((line, i) => (
-                            <div key={i} {...getLineProps({ line })}>
-                              {line.map((token, key) => (
-                                <span key={key} {...getTokenProps({ token })} />
-                              ))}
-                            </div>
-                          ))}
-                        </code>
-                      </pre>
-                    )}
-                  </Highlight>
-                </div>
-                {/* Install terminal */}
-                <div className="rounded-2xl overflow-hidden !border !border-border bg-code-bg shadow-xl dark:shadow-none">
-                  <div className="flex items-center justify-between gap-2 px-4 py-1 bg-background-elevated !border-b !border-border">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-red-400" />
-                      <span className="w-3 h-3 rounded-full bg-amber-400" />
-                      <span className="w-3 h-3 rounded-full bg-emerald-400" />
-                      <span className="text-xs ml-2 font-mono text-foreground-muted">
-                        Terminal
-                      </span>
-                    </div>
-                    <CopyButton text={installCommand} />
-                  </div>
-                  <Highlight
-                    theme={codeTheme}
-                    code={`$ ${installCommand}`.trim()}
-                    language="bash"
-                  >
-                    {({ tokens, getLineProps, getTokenProps }) => (
-                      <pre className="p-5 text-[13px] leading-relaxed font-mono overflow-x-auto">
-                        <code>
-                          {tokens.map((line, i) => (
-                            <div key={i} {...getLineProps({ line })}>
-                              {line.map((token, key) => (
-                                <span key={key} {...getTokenProps({ token })} />
-                              ))}
-                            </div>
-                          ))}
-                        </code>
-                      </pre>
-                    )}
-                  </Highlight>
-                </div>
-              </motion.div>
-            </div>
-          </div>
-        </section>
+                Get Started <ArrowRight className="w-4 h-4" />
+              </a>
+              <a
+                href="https://github.com/evm-tooling"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold border border-border text-foreground hover:bg-accent transition-colors"
+              >
+                <Star className="w-4 h-4" /> Star on GitHub
+              </a>
+            </motion.div>
 
-        {/* ── THE PROBLEM / SOLUTION — alt variant: dark theme in light & dark ── */}
-        <section
-          id="how-it-works"
-          className="py-28 bg-background-tertiary-alt text-foreground-alt !border-t !border-border-alt"
-        >
-          <div className="max-w-5xl mx-auto px-6">
+            {/* Chain ticker */}
+            <motion.div
+              variants={fadeUp}
+              custom={5}
+              className="mt-14 flex flex-wrap justify-center gap-3"
+            >
+              {chains.map((c) => (
+                <span
+                  key={c.name}
+                  className="inline-flex items-center gap-2 text-xs font-medium rounded-full px-4 py-2 border border-border bg-card text-muted-foreground"
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: c.color }}
+                  />
+                  {c.name}
+                </span>
+              ))}
+              <span className="inline-flex items-center text-xs font-medium rounded-full px-4 py-2 border border-border bg-card text-muted-foreground">
+                + any EVM chain
+              </span>
+            </motion.div>
+          </motion.div>
+        </div>
+
+        {/* Bottom gradient fade */}
+        <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background to-transparent" />
+      </motion.section>
+
+      {/* ═══════════════════════════════════════════════
+          WHY — asymmetric layout, not tabs
+      ═══════════════════════════════════════════════ */}
+      <section className="py-28 bg-background-secondary border-y border-border">
+        <div className="max-w-6xl mx-auto px-6">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+          >
+            <motion.p
+              variants={fadeUp}
+              custom={0}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-4"
+            >
+              The Problem & Solution
+            </motion.p>
+            <motion.h2
+              variants={fadeUp}
+              custom={1}
+              className="text-3xl md:text-5xl font-black tracking-tight text-foreground mb-16"
+            >
+              Why EVM Tooling exists
+            </motion.h2>
+          </motion.div>
+
+          <div className="grid lg:grid-cols-2 gap-8">
+            {/* Problems */}
             <motion.div
               initial="hidden"
               whileInView="visible"
               viewport={{ once: true }}
-              variants={fadeIn}
-              className="text-center mb-12"
+              variants={staggerContainer}
             >
-              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-foreground-alt">
-                Why Poly Bench?
-              </h2>
-              <p className="mt-4 max-w-2xl mx-auto text-foreground-muted-alt">
-                A multi-language benchmarking framework for fair cross-language
-                comparisons.
-              </p>
+              <motion.h3
+                variants={fadeUp}
+                custom={0}
+                className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center gap-2"
+                style={{ color: 'hsl(0, 72%, 55%)' }}
+              >
+                <X className="w-4 h-4" /> The status quo
+              </motion.h3>
+              <div className="space-y-4">
+                {problems.map((p, i) => (
+                  <motion.div
+                    key={i}
+                    variants={fadeUp}
+                    custom={i + 1}
+                    className="rounded-xl p-5 border border-red-200 bg-red-50 dark:border-red-500/20 dark:bg-red-500/5"
+                    style={{}}
+                  >
+                    <p className="text-sm leading-relaxed text-foreground-secondary">
+                      {p.text}
+                    </p>
+                  </motion.div>
+                ))}
+              </div>
             </motion.div>
 
-            <div className="flex justify-center gap-2 mb-10">
-              <button
-                onClick={() => setActiveTab('problem')}
-                className={`text-sm font-medium px-5 py-2.5 rounded-lg transition-all ${
-                  activeTab === 'problem'
-                    ? 'bg-destructive-alt/20 text-destructive-alt !border !border-destructive-alt/30'
-                    : 'text-foreground-muted-alt !border !border-transparent hover:text-foreground-secondary-alt'
-                }`}
+            {/* Solutions */}
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={staggerContainer}
+            >
+              <motion.h3
+                variants={fadeUp}
+                custom={0}
+                className="text-sm font-bold uppercase tracking-widest text-primary mb-6 flex items-center gap-2"
               >
-                The Problem
-              </button>
-              <button
-                onClick={() => setActiveTab('solution')}
-                className={`text-sm font-medium px-5 py-2.5 rounded-lg transition-all ${
-                  activeTab === 'solution'
-                    ? 'bg-success-alt/20 text-success-alt !border !border-success-alt/30'
-                    : 'text-foreground-muted-alt !border !border-transparent hover:text-foreground-secondary-alt'
-                }`}
-              >
-                The Solution
-              </button>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-5">
-              {(activeTab === 'problem' ? problems : solutions).map(
-                (item, i) => (
+                <Check className="w-4 h-4" /> Our approach
+              </motion.h3>
+              <div className="space-y-4">
+                {solutions.map((s, i) => (
                   <motion.div
-                    key={item.text}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={{ once: true }}
-                    custom={i}
+                    key={i}
                     variants={fadeUp}
-                    className={`rounded-xl p-6 !border !border-border-alt ${
-                      activeTab === 'problem'
-                        ? '!border-destructive-alt/20 bg-destructive-alt/10'
-                        : '!border-success-alt/20 bg-success-alt/10'
-                    }`}
+                    custom={i + 1}
+                    className="rounded-xl p-5 border border-primary/20 bg-primary/5"
                   >
-                    <item.icon
-                      className={`w-5 h-5 mb-3 ${activeTab === 'problem' ? 'text-destructive-alt' : 'text-success-alt'}`}
-                    />
-                    <p className="text-sm leading-relaxed text-foreground-alt">
-                      {item.text}
+                    <p className="text-sm leading-relaxed text-foreground-secondary">
+                      {s.text}
                     </p>
                   </motion.div>
-                ),
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* ── OUTPUT PREVIEW — alt variant: dark theme in light & dark ── */}
-        <section className="py-28 bg-background-tertiary-alt !border-t !border-border-alt">
-          <div className="max-w-5xl mx-auto px-6">
-            <div className="grid lg:grid-cols-2 gap-12 items-center">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-tertiary-alt">
-                  Unified Output
-                </span>
-                <h3 className="text-3xl md:text-4xl font-black tracking-tight text-foreground-alt">
-                  One run.
-                  <br />
-                  Every language.
-                  <br />
-                  <span className="text-foreground-muted-alt">Compared.</span>
-                </h3>
-                <p className="mt-4 leading-relaxed text-foreground-secondary-alt">
-                  Run{' '}
-                  <code className="px-1.5 py-0.5 rounded text-sm bg-tertiary-alt/10 text-tertiary-alt">
-                    poly-bench run
-                  </code>{' '}
-                  and get a statistical comparison across all three languages.
-                  Includes mean, standard deviation, ops/sec, and speedup
-                  ratios.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  {['Console', 'Markdown', 'JSON', 'SVG Charts'].map((fmt) => (
-                    <span
-                      key={fmt}
-                      className="text-xs rounded-full px-3 py-1 !border !border-border-alt text-foreground-muted-alt"
-                    >
-                      {fmt}
-                    </span>
-                  ))}
-                </div>
+                ))}
               </div>
-              <div className="rounded-2xl overflow-hidden !border !border-border-alt bg-code-bg-deep-alt">
-                <div className="flex items-center gap-2 px-4 py-3 !border-b !border-border-alt">
-                  <Terminal className="w-4 h-4 text-foreground-muted-alt" />
-                  <span className="text-xs font-mono text-foreground-muted-alt">
-                    poly-bench run keccak.bench
-                  </span>
-                </div>
-                <pre className="p-5 text-[13px] leading-relaxed font-mono overflow-x-auto text-terminal-output-alt">
-                  <code>{outputTable}</code>
-                </pre>
-              </div>
-            </div>
+            </motion.div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ── PIPELINE — horizontal stepped flow ── */}
-        <section className="py-28 bg-background-elevated">
-          <div className="max-w-7xl mx-auto px-6">
-            <div className="text-center mb-16">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-primary">
-                Architecture
-              </span>
-              <h2 className="text-3xl md:text-5xl font-black tracking-tight text-foreground">
-                How benchmarks flow
-              </h2>
-              <p className="mt-4 max-w-lg mx-auto text-foreground-secondary">
-                From .bench file to results — every benchmark follows the same
-                five-stage pipeline.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-              {pipeline.map((p, i) => (
-                <motion.div
-                  key={p.step}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true }}
-                  custom={i}
-                  variants={fadeUp}
-                  className="relative group"
-                >
-                  <div className="rounded-2xl p-6 h-full transition-all hover:-translate-y-1 !border !border-border bg-card hover:shadow-lg">
-                    <div
-                      className={`w-10 h-10 rounded-xl bg-gradient-to-br ${p.color} text-white flex items-center justify-center mb-4`}
-                    >
-                      <p.icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-foreground-muted">
-                      {p.step}
-                    </span>
-                    <h4 className="font-bold mt-1 text-foreground">
-                      {p.title}
-                    </h4>
-                    <p className="text-xs mt-2 leading-relaxed text-foreground-secondary">
-                      {p.desc}
-                    </p>
+      {/* ═══════════════════════════════════════════════
+          TOOLS — bento grid with varying card sizes
+      ═══════════════════════════════════════════════ */}
+      <section id="tools" className="py-28 bg-background">
+        <div className="max-w-6xl mx-auto px-6">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="mb-16"
+          >
+            <motion.p
+              variants={fadeUp}
+              custom={0}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-tertiary mb-4"
+            >
+              Developer Tools
+            </motion.p>
+            <motion.h2
+              variants={fadeUp}
+              custom={1}
+              className="text-3xl md:text-5xl font-black tracking-tight text-foreground"
+            >
+              Everything you need
+            </motion.h2>
+            <motion.p
+              variants={fadeUp}
+              custom={2}
+              className="mt-4 text-lg text-foreground-secondary max-w-xl"
+            >
+              Modular packages that cover the full spectrum of EVM backend
+              development. Use them together or individually.
+            </motion.p>
+          </motion.div>
+
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"
+          >
+            {tools.map((tool, i) => (
+              <motion.div
+                key={tool.title}
+                variants={fadeUp}
+                custom={i}
+                className={`group relative rounded-2xl border border-border bg-card p-7 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1 ${
+                  i === 0 ? 'md:col-span-2 lg:col-span-2' : ''
+                }`}
+              >
+                <div
+                  className={`absolute inset-0 rounded-2xl bg-gradient-to-br ${tool.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
+                />
+                <div className="relative z-10">
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-5">
+                    <tool.icon className="w-6 h-6 text-primary" />
                   </div>
-                  {i < pipeline.length - 1 && (
-                    <ChevronRight className="absolute -right-3 top-1/2 -translate-y-1/2 w-5 h-5 hidden md:block text-foreground-muted" />
-                  )}
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
+                  <h3 className="text-xl font-bold text-foreground mb-2">
+                    {tool.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-foreground-secondary">
+                    {tool.desc}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
 
-        {/* ── RUNTIME ISOLATION — horizontal cards ── */}
-        <section className="py-20 !border-t !border-border bg-background">
-          <div className="max-w-5xl mx-auto px-6">
-            <div className="text-center mb-12">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-tertiary">
-                Isolated Runtimes
-              </span>
-              <h2 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
-                Each language runs at full native speed
-              </h2>
-              <p className="mt-3 text-foreground-secondary">
-                No interpretation, no FFI — isolated subprocesses with
-                per-language memory tracking.
-              </p>
-            </div>
-            <div className="grid md:grid-cols-3 gap-5">
-              {runtimeDetails.map((r, i) => (
-                <motion.div
-                  key={r.lang}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true }}
-                  custom={i}
-                  variants={fadeUp}
-                  className="rounded-xl p-6 relative overflow-hidden !border !border-border bg-card"
+      {/* ═══════════════════════════════════════════════
+          FEATURES — icon strip, minimal (dark section)
+      ═══════════════════════════════════════════════ */}
+      <section
+        id="features"
+        className="py-24"
+        style={{
+          background: 'hsl(var(--section-dark-bg))',
+          borderTop: '1px solid hsl(var(--section-dark-border))',
+          borderBottom: '1px solid hsl(var(--section-dark-border))',
+        }}
+      >
+        <div className="max-w-6xl mx-auto px-6">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="text-center mb-16"
+          >
+            <motion.p
+              variants={fadeUp}
+              custom={0}
+              className="text-xs font-bold uppercase tracking-[0.2em] mb-4"
+              style={{ color: 'hsl(172, 66%, 55%)' }}
+            >
+              Why developers choose us
+            </motion.p>
+            <motion.h2
+              variants={fadeUp}
+              custom={1}
+              className="text-3xl md:text-5xl font-black tracking-tight"
+              style={{ color: 'hsl(var(--section-dark-fg))' }}
+            >
+              Built for production
+            </motion.h2>
+          </motion.div>
+
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6"
+          >
+            {features.map((f, i) => (
+              <motion.div
+                key={f.title}
+                variants={fadeUp}
+                custom={i}
+                className="text-center group"
+              >
+                <div
+                  className="w-14 h-14 mx-auto rounded-2xl flex items-center justify-center mb-4 transition-all duration-300 group-hover:scale-110"
+                  style={{
+                    backgroundColor: 'hsl(172, 66%, 40%, 0.15)',
+                    border: '1px solid hsl(172, 66%, 40%, 0.2)',
+                  }}
                 >
-                  <div
-                    className="absolute top-0 left-0 w-full h-1"
-                    style={{ backgroundColor: r.accent }}
+                  <f.icon
+                    className="w-6 h-6"
+                    style={{ color: 'hsl(172, 66%, 55%)' }}
                   />
-                  <h4 className="font-bold text-lg" style={{ color: r.accent }}>
-                    {r.lang}
-                  </h4>
-                  <dl className="mt-4 space-y-3 text-sm">
-                    <div>
-                      <dt className="text-xs uppercase tracking-widest text-foreground-muted">
-                        Runtime
-                      </dt>
-                      <dd className="mt-0.5 text-foreground-secondary">
-                        {r.runtime}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs uppercase tracking-widest text-foreground-muted">
-                        Memory
-                      </dt>
-                      <dd className="mt-0.5 font-mono text-xs text-foreground-secondary">
-                        {r.memory}
-                      </dd>
-                    </div>
-                  </dl>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── FEATURES — staggered 3×2 grid with sticky left ── */}
-        <section id="features" className="py-28 bg-background-secondary">
-          <div className="max-w-6xl mx-auto px-6">
-            <div className="grid lg:grid-cols-[1fr_2fr] gap-16 items-start">
-              <div className="lg:sticky lg:top-28">
-                <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-primary">
-                  Key Features
-                </span>
-                <h2 className="text-3xl md:text-4xl font-black tracking-tight leading-tight text-foreground">
-                  Everything you need for rigorous benchmarking
-                </h2>
-                <p className="mt-4 leading-relaxed text-foreground-secondary">
-                  poly-bench provides a complete toolkit — from DSL parsing to
-                  chart generation — built in Rust for speed and reliability.
-                </p>
-              </div>
-              <div className="grid sm:grid-cols-2 gap-4">
-                {features.map((f, i) => (
-                  <motion.div
-                    key={f.title}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={{ once: true }}
-                    custom={i}
-                    variants={fadeUp}
-                    className="rounded-xl p-6 transition-all hover:shadow-lg !border !border-border bg-card"
-                  >
-                    <f.icon className="w-5 h-5 mb-3 text-foreground-muted" />
-                    <h3 className="font-semibold text-foreground">{f.title}</h3>
-                    <p className="text-sm mt-1 leading-relaxed text-foreground-secondary">
-                      {f.desc}
-                    </p>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── ARCHITECTURE — crate list ── */}
-        <section id="architecture" className="py-28 bg-background-elevated">
-          <div className="max-w-5xl mx-auto px-6">
-            <div className="text-center mb-12">
-              <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-tertiary">
-                Modular Workspace
-              </span>
-              <h2 className="text-3xl md:text-4xl font-black tracking-tight text-foreground">
-                Rust workspace, 8 crates
-              </h2>
-              <p className="mt-3 text-foreground-secondary">
-                Each crate handles a specific responsibility. Use them
-                individually or together.
-              </p>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {crates.map((c, i) => (
-                <motion.div
-                  key={c.name}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true }}
-                  custom={i}
-                  variants={fadeUp}
-                  className="flex items-start gap-4 rounded-xl px-5 py-4 transition-colors !border !border-border bg-card"
+                </div>
+                <h4
+                  className="font-bold text-sm mb-1"
+                  style={{ color: 'hsl(var(--section-dark-fg))' }}
                 >
-                  <code className="text-xs font-mono px-2 py-1 rounded shrink-0 mt-0.5 bg-destructive/10 text-destructive">
-                    {c.name}
-                  </code>
-                  <p className="text-sm text-foreground-secondary">{c.desc}</p>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ── STATISTICS ── */}
-        <section className="py-28 bg-background-tertiary-alt !border-t !border-border-alt">
-          <div className="max-w-5xl mx-auto px-6">
-            <div className="grid lg:grid-cols-2 gap-16 items-center">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-tertiary">
-                  Statistics Done Right
-                </span>
-                <h3 className="text-3xl md:text-4xl font-black tracking-tight text-foreground-alt">
-                  No shortcuts on
-                  <br />
-                  measurement.
-                </h3>
-                <p className="mt-4 leading-relaxed text-foreground-muted-alt">
-                  poly-bench includes proper statistical methodology so you can
-                  trust the numbers.
+                  {f.title}
+                </h4>
+                <p
+                  className="text-xs leading-relaxed"
+                  style={{ color: 'hsl(var(--section-dark-muted))' }}
+                >
+                  {f.desc}
                 </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                {[
-                  {
-                    title: 'Warmup Removal',
-                    desc: 'Discard initial iterations before timing',
-                  },
-                  {
-                    title: 'Multi-run',
-                    desc: 'Run benchmarks N times for reliable stats',
-                  },
-                  {
-                    title: 'Outlier Detection',
-                    desc: 'IQR-based outlier removal',
-                  },
-                  {
-                    title: 'Auto-calibration',
-                    desc: 'Hit target execution time automatically',
-                  },
-                ].map((s, i) => (
-                  <motion.div
-                    key={s.title}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={{ once: true }}
-                    custom={i}
-                    variants={fadeUp}
-                    className="rounded-xl p-5 !border !border-border/40 bg-bg-card-alt"
-                  >
-                    <h4 className="font-semibold text-sm text-foreground">
-                      {s.title}
-                    </h4>
-                    <p className="text-xs mt-1 leading-relaxed text-foreground-muted">
-                      {s.desc}
-                    </p>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
 
-        {/* ── GET STARTED — install ── */}
-        <section id="get-started" className="py-28 bg-background-elevated">
-          <div className="max-w-3xl mx-auto px-6 text-center">
-            <h2 className="text-3xl md:text-5xl font-black tracking-tight text-foreground">
-              Ready to{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-br from-primary to-tertiary">
-                benchmark
-              </span>
-              ?
-            </h2>
-            <p className="mt-4 max-w-lg mx-auto text-foreground-secondary">
-              Install poly-bench and write your first .bench file in under a
-              minute.
-            </p>
-            <div className="mt-8 inline-block rounded-xl px-6 py-4 font-mono text-sm !border !border-border bg-background-secondary text-foreground-secondary">
-              <span className="text-success">$</span> cargo install poly-bench
-            </div>
-            <div className="mt-8 flex justify-center gap-4">
+      {/* ═══════════════════════════════════════════════
+          PACKAGES — code-style list
+      ═══════════════════════════════════════════════ */}
+      <section id="packages" className="py-28 bg-background">
+        <div className="max-w-4xl mx-auto px-6">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="text-center mb-16"
+          >
+            <motion.p
+              variants={fadeUp}
+              custom={0}
+              className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-4"
+            >
+              NPM Packages
+            </motion.p>
+            <motion.h2
+              variants={fadeUp}
+              custom={1}
+              className="text-3xl md:text-5xl font-black tracking-tight text-foreground"
+            >
+              Modular by design
+            </motion.h2>
+            <motion.p
+              variants={fadeUp}
+              custom={2}
+              className="mt-4 text-foreground-secondary"
+            >
+              Install only what you need. Each package is independently
+              versioned and tested.
+            </motion.p>
+          </motion.div>
+
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+            className="rounded-2xl border border-border overflow-hidden bg-card"
+          >
+            {tools.map((pkg, i) => (
+              <motion.div
+                key={pkg.title}
+                variants={fadeUp}
+                custom={i}
+                className={`flex items-center gap-5 px-6 py-5 transition-colors hover:bg-accent/50 ${
+                  i < tools.length - 1 ? 'border-b border-border' : ''
+                }`}
+              >
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
+                  <pkg.icon className="w-5 h-5 text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <code className="text-sm font-bold font-mono text-primary">
+                    @evm-tooling/{pkg.title.toLowerCase().replace(/\s+/g, '-')}
+                  </code>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {pkg.desc}
+                  </p>
+                </div>
+                <span className="text-xs font-mono text-muted-foreground hidden sm:block">
+                  npm i
+                </span>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════
+          CTA — gradient banner
+      ═══════════════════════════════════════════════ */}
+      <section
+        id="get-started"
+        className="py-28 relative overflow-hidden"
+        style={{
+          background:
+            'linear-gradient(135deg, hsl(172,66%,38%), hsl(190,80%,38%))',
+        }}
+      >
+        <div
+          className="absolute inset-0 opacity-10"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 20% 50%, white 1px, transparent 1px), radial-gradient(circle at 80% 50%, white 1px, transparent 1px)',
+            backgroundSize: '60px 60px',
+          }}
+        />
+        <div className="max-w-3xl mx-auto px-6 text-center relative z-10">
+          <motion.div
+            initial="hidden"
+            whileInView="visible"
+            viewport={{ once: true }}
+            variants={staggerContainer}
+          >
+            <motion.h2
+              variants={fadeUp}
+              custom={0}
+              className="text-3xl md:text-5xl font-black tracking-tight text-white"
+            >
+              Start building today
+            </motion.h2>
+            <motion.p
+              variants={fadeUp}
+              custom={1}
+              className="mt-4 text-lg text-white/80 max-w-lg mx-auto"
+            >
+              Install any package and start decoding, querying, or analyzing EVM
+              data in minutes.
+            </motion.p>
+            <motion.div
+              variants={fadeUp}
+              custom={2}
+              className="mt-8 inline-block rounded-xl px-6 py-4 font-mono text-sm bg-black/20 backdrop-blur-sm border border-white/20 text-white"
+            >
+              <span style={{ color: 'hsl(172, 66%, 80%)' }}>$</span> npm install
+              @evm-tooling/decoder
+            </motion.div>
+            <motion.div
+              variants={fadeUp}
+              custom={3}
+              className="mt-8 flex flex-wrap justify-center gap-4"
+            >
               <a
-                href="https://github.com/evm-tooling/poly-bench"
+                href="https://github.com/evm-tooling"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-primary-foreground bg-primary hover:bg-primary-hover transition-all hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold bg-white hover:bg-white/90 transition-all hover:scale-[1.02]"
+                style={{ color: 'hsl(172, 66%, 30%)' }}
               >
                 View on GitHub <ArrowRight className="w-4 h-4" />
               </a>
               <a
-                href="/docs/getting-started"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-medium text-foreground-secondary !border !border-border bg-secondary/50 hover:bg-secondary transition-colors"
+                href="#"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold border border-white/30 text-white hover:bg-white/10 transition-colors"
               >
                 Read the Docs
               </a>
-            </div>
-          </div>
-        </section>
+            </motion.div>
+          </motion.div>
+        </div>
+      </section>
 
-        {/* ── COMMUNITY ── */}
-        <section className="py-20 !border-t !border-border bg-background">
-          <div className="max-w-5xl mx-auto px-6">
-            <div className="grid lg:grid-cols-[1fr_1fr] gap-12">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] mb-4 block text-primary">
-                  Community
+      {/* ═══════════════════════════════════════════════
+          COMMUNITY — two-column, clean
+      ═══════════════════════════════════════════════ */}
+      <section className="py-24 bg-background border-t border-border">
+        <div className="max-w-5xl mx-auto px-6">
+          <div className="grid lg:grid-cols-[1fr_1.2fr] gap-16">
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={staggerContainer}
+            >
+              <motion.p
+                variants={fadeUp}
+                custom={0}
+                className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-4"
+              >
+                Community
+              </motion.p>
+              <motion.h3
+                variants={fadeUp}
+                custom={1}
+                className="text-2xl md:text-4xl font-black tracking-tight text-foreground"
+              >
+                Get involved
+              </motion.h3>
+              <motion.p
+                variants={fadeUp}
+                custom={2}
+                className="mt-4 text-foreground-secondary leading-relaxed"
+              >
+                EVM Tooling is open source and actively maintained. We welcome
+                contributions, bug reports, and feature ideas from the
+                community.
+              </motion.p>
+              <motion.div
+                variants={fadeUp}
+                custom={3}
+                className="mt-6 flex flex-wrap gap-3"
+              >
+                <a
+                  href="https://github.com/sponsors/evm-tooling"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-colors"
+                >
+                  <Heart className="w-4 h-4" /> Sponsor
+                </a>
+                <a
+                  href="https://github.com/evm-tooling"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium border border-border text-foreground hover:bg-accent transition-colors"
+                >
+                  <Star className="w-4 h-4" /> Star on GitHub
+                </a>
+              </motion.div>
+            </motion.div>
+
+            <motion.div
+              initial="hidden"
+              whileInView="visible"
+              viewport={{ once: true }}
+              variants={staggerContainer}
+              className="flex flex-col gap-3"
+            >
+              {[
+                {
+                  icon: MessageSquare,
+                  title: 'Discussions',
+                  desc: 'Ask questions and share ideas',
+                  href: 'https://github.com/orgs/evm-tooling/discussions',
+                },
+                {
+                  icon: Bug,
+                  title: 'Issues',
+                  desc: 'Report bugs or request features',
+                  href: 'https://github.com/evm-tooling',
+                },
+                {
+                  icon: BookOpen,
+                  title: 'Docs',
+                  desc: 'Full documentation and API references',
+                  href: '#',
+                },
+              ].map((item, i) => (
+                <motion.a
+                  key={item.title}
+                  variants={fadeUp}
+                  custom={i}
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-4 rounded-xl px-5 py-4 border border-border bg-card transition-all group hover:shadow-lg hover:shadow-primary/5 hover:-translate-y-0.5"
+                >
+                  <item.icon className="w-5 h-5 shrink-0 text-muted-foreground" />
+                  <div className="flex-1 min-w-0">
+                    <h4 className="font-semibold text-sm text-foreground">
+                      {item.title}
+                    </h4>
+                    <p className="text-xs text-muted-foreground">{item.desc}</p>
+                  </div>
+                  <ArrowRight className="w-4 h-4 shrink-0 text-border group-hover:text-primary group-hover:translate-x-1 transition-all" />
+                </motion.a>
+              ))}
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════
+          FOOTER
+      ═══════════════════════════════════════════════ */}
+      <footer className="py-16 border-t border-border bg-background-secondary">
+        <div className="max-w-6xl mx-auto px-6">
+          <div className="flex flex-col md:flex-row justify-between items-start gap-8">
+            <div>
+              <div className="flex items-center gap-3 mb-3">
+                <Image
+                  src={evmLogo}
+                  alt="EVM Tooling"
+                  width={36}
+                  height={36}
+                  className="rounded-lg"
+                />
+                <span className="text-lg font-bold text-foreground">
+                  EVM Tooling
                 </span>
-                <h3 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
-                  Get involved
-                </h3>
-                <p className="mt-3 text-foreground-secondary">
-                  poly-bench is open source and actively developed.
-                  Contributions welcome.
-                </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <a
-                    href="https://github.com/sponsors/evm-tooling"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-tertiary-foreground bg-tertiary hover:opacity-90 text-sm font-medium transition-colors"
-                  >
-                    <Heart className="w-4 h-4" /> Sponsor
-                  </a>
-                  <a
-                    href="https://github.com/evm-tooling/poly-bench"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium text-foreground-secondary !border !border-border bg-secondary/50 hover:bg-secondary transition-colors"
-                  >
-                    <Star className="w-4 h-4" /> Star on GitHub
-                  </a>
-                </div>
               </div>
-              <div className="flex flex-col gap-3">
-                {[
-                  {
-                    icon: MessageSquare,
-                    title: 'Discussions',
-                    desc: 'Ask questions and share ideas',
-                    href: 'https://github.com/evm-tooling/poly-bench/discussions',
-                  },
-                  {
-                    icon: Bug,
-                    title: 'Issues',
-                    desc: 'Report bugs or request features',
-                    href: 'https://github.com/evm-tooling/poly-bench/issues',
-                  },
-                  {
-                    icon: BookOpen,
-                    title: 'Docs',
-                    desc: 'Full documentation and guides',
-                    href: '/docs/getting-started',
-                  },
-                ].map((item) => (
-                  <a
-                    key={item.title}
-                    href={item.href}
-                    target={item.href.startsWith('http') ? '_blank' : undefined}
-                    rel={
-                      item.href.startsWith('http') ? 'noreferrer' : undefined
-                    }
-                    className="flex items-center gap-4 rounded-xl px-5 py-4 transition-all group hover:shadow-md !border !border-border bg-card"
-                  >
-                    <item.icon className="w-5 h-5 shrink-0 text-foreground-muted" />
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-sm text-foreground">
-                        {item.title}
-                      </h4>
-                      <p className="text-xs text-foreground-secondary">
-                        {item.desc}
-                      </p>
-                    </div>
-                    <ArrowRight className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-all text-foreground-muted" />
-                  </a>
-                ))}
+              <p className="text-sm text-muted-foreground">
+                Open Source EVM Developer Tools
+              </p>
+              <p className="text-xs text-border mt-1">
+                Built for the Ethereum ecosystem · MIT License
+              </p>
+            </div>
+            <div className="flex gap-16">
+              <div>
+                <h5 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                  Resources
+                </h5>
+                <ul className="space-y-2 text-sm text-foreground-secondary">
+                  <li>
+                    <a
+                      href="#"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      Documentation
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      Getting Started
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      API Reference
+                    </a>
+                  </li>
+                </ul>
+              </div>
+              <div>
+                <h5 className="text-xs font-bold uppercase tracking-[0.2em] text-muted-foreground mb-3">
+                  Community
+                </h5>
+                <ul className="space-y-2 text-sm text-foreground-secondary">
+                  <li>
+                    <a
+                      href="https://github.com/evm-tooling"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      GitHub
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      Discussions
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="#"
+                      className="hover:text-foreground transition-colors"
+                    >
+                      Twitter
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
           </div>
-        </section>
-      </main>
-      <Footer />
-    </>
+          <div className="mt-12 pt-8 border-t border-border text-center">
+            <p className="text-xs text-muted-foreground">
+              Released under the MIT License. © {new Date().getFullYear()} EVM
+              Tooling
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
   )
 }

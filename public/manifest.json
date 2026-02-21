@@ -1,23 +1,23 @@
 {
-  "name": "viemgolem · Go Interface for Ethereum",
-  "short_name": "viem-go golem",
-  "description": "Build reliable blockchain apps & libraries with idiomatic Go, type-safe and composable modules that interface with Ethereum — inspired by viem",
+  "name": "EVM Tooling",
+  "short_name": "EVM Tooling",
+  "description": "Decode transactions, parse ABIs, and interact with any EVM chain. Backend-first developer tools built for reliability at scale.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#3991cd",
+  "background_color": "#0f1729",
+  "theme_color": "#1aad8d",
   "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "/favicons/golem-icon-only-dark.svg",
+      "src": "/favicons/favicon.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/favicons/golem-icon-only-dark.svg",
+      "src": "/favicons/favicon.png",
       "sizes": "any",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],
